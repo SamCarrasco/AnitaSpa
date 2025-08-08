@@ -1,0 +1,143 @@
+﻿@model AnitaSpa.Models.Tratamiento
+
+@{
+    ViewData["Title"] = "Create";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<h1>Create</h1>
+
+<h4>Tratamiento</h4>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+            <div class="form-group">
+                <label asp-for="CostoPuntosFinal" class="control-label"></label>
+                <input asp-for="CostoPuntosFinal" class="form-control" id="CostoPuntosFinal" />
+                <span asp-validation-for="CostoPuntosFinal" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="FechaHora" class="control-label"></label>
+                <input asp-for="FechaHora" class="form-control" />
+                <span asp-validation-for="FechaHora" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Estado" class="control-label"></label>
+                <input asp-for="Estado" class="form-control" />
+                <span asp-validation-for="Estado" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Descripcion" class="control-label"></label>
+                <input asp-for="Descripcion" class="form-control" />
+                <span asp-validation-for="Descripcion" class="text-danger"></span>
+            </div>
+
+            <!-- Input para el correo del cliente -->
+            <div class="form-group d-flex align-items-center">
+                <label for="EmailCliente" class="control-label mr-2">Correo del Cliente</label>
+                <input type="email" id="EmailCliente" class="form-control mr-2" placeholder="Ingrese el correo del cliente" required />
+                <button type="button" class="btn btn-primary" onclick="verificarCliente()">Verificar</button>
+                <span class="text-danger ml-2" id="EmailError" style="display:none;">El cliente no existe.</span>
+            </div>
+
+            <!-- Campo oculto para IdCliente -->
+            <input type="hidden" asp-for="IdCliente" class="form-control" id="IdCliente" />
+
+            <!-- Campo para mostrar StockPuntos del cliente -->
+            <div class="form-group">
+                <label for="StockPuntosCliente" class="control-label">Stock de Puntos del Cliente</label>
+                <input type="text" id="StockPuntosCliente" class="form-control" readonly />
+            </div>
+
+
+            <!-- Obtiene y envia la Id del doctor que crea el tratamiento-->
+             <input asp-for="IdDoctor" type="hidden" class ="form-control" asp-items="ViewBag.IdDoctor" Value="@ViewBag.DoctorIdLogueado">
+
+            <div class="form-group">
+                <label asp-for="IdCita" class="control-label"></label>
+                <select asp-for="IdCita" class ="form-control" asp-items="ViewBag.IdCita"></select>
+            </div>
+            <div class="form-group">
+                <label asp-for="IdTiposServicio" class="control-label"></label>
+                <select asp-for="IdTiposServicio" class ="form-control" asp-items="ViewBag.IdTiposServicio"></select>
+            </div>
+            <div class="form-group">
+                <input type="submit" value="Create" class="btn btn-primary" />
+            </div>
+        </form>
+    </div>
+</div>
+
+<div>
+    <a asp-action="Index">Back to List</a>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script>
+        async function verificarCliente() {
+            var email = document.getElementById('EmailCliente').value;
+
+            try {
+                const response = await fetch(`/Tratamientoes/VerificarPorCorreo?email=${encodeURIComponent(email)}`);
+                const data = await response.json();
+
+                if (data.existe) {
+                    document.getElementById('IdCliente').value = data.id;
+
+                    const stockResponse = await fetch(`/Tratamientoes/ObtenerStockPuntos?email=${encodeURIComponent(email)}`);
+                    const stockData = await stockResponse.json();
+
+                    if (stockData.stockPuntos != null) {
+                        document.getElementById('StockPuntosCliente').value = stockData.stockPuntos;
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Cliente Verificado',
+                            text: `El cliente ${data.nombre} ha sido verificado con éxito y tiene ${stockData.stockPuntos} puntos.`
+                        });
+                    } else {
+                        document.getElementById('StockPuntosCliente').value = "Sin puntos";
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Cliente Verificado',
+                            text: `El cliente ${data.nombre} ha sido verificado, pero no tiene puntos en stock.`
+                        });
+                    }
+
+                    return true;
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'El cliente no existe.'
+                    });
+                    return false;
+                }
+            } catch (error) {
+                console.error('Error al verificar el cliente:', error);
+                return false;
+            }
+        }
+
+        function validarPuntos(event) {
+            const stockPuntosCliente = parseInt(document.getElementById('StockPuntosCliente').value || 0, 10);
+            const costoPuntosFinal = parseInt(document.getElementById('CostoPuntosFinal').value || 0, 10);
+
+            if (stockPuntosCliente < costoPuntosFinal) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Puntos insuficientes',
+                    text: 'El cliente no tiene suficientes puntos para realizar esta transacción.'
+                });
+                return false; // Cancela el envío del formulario
+            }
+
+            return true; // Permite el envío del formulario
+        }
+    </script>
+}
